@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>💰 AI Finance Assistant</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      color: #333;
+    }
+    header {
+      background: linear-gradient(90deg, #4CAF50, #2E7D32);
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 2.2rem;
+    }
+    header p {
+      margin: 5px 0 0;
+      font-size: 1rem;
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      max-width: 1000px;
+      margin: auto;
+    }
+    .box {
+      background: white;
+      padding: 25px;
+      margin: 15px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 700px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      text-align: left;
+    }
+    .box h3 {
+      margin-top: 0;
+      color: #2E7D32;
+    }
+    input, button {
+      padding: 10px;
+      margin: 5px 0;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      width: 95%;
+      font-size: 1rem;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      cursor: pointer;
+      width: 100%;
+    }
+    button:hover {
+      background: #388E3C;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+    }
+    th {
+      background: #f0f0f0;
+    }
+    .highlight {
+      font-weight: bold;
+      color: #2E7D32;
+    }
+    canvas {
+      margin-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>💰 AI Finance Assistant</h1>
+    <p>Track your expenses, predict spending, and stay within budget easily</p>
+  </header>
+
+  <main>
+    <div class="box">
+      <h3>➕ Add Expense</h3>
+      <p>Enter the amount and description (e.g., food, bus, shopping).  
+      The system will auto-categorize your expense.</p>
+      <input type="number" id="amount" placeholder="Enter amount (₹)">
+      <input type="text" id="desc" placeholder="Description (e.g., Food, Bus)">
+      <button onclick="addExpense()">Add Expense</button>
+    </div>
+
+    <div class="box">
+      <h3>📖 Expense History</h3>
+      <table id="expenseTable">
+        <tr><th>Amount</th><th>Category</th></tr>
+      </table>
+      <p><b>Total Spent:</b> <span class="highlight">₹<span id="total">0</span></span></p>
+    </div>
+
+    <div class="box">
+      <h3>📊 Analytics</h3>
+      <p>🔮 Predicted Monthly Spending: <span class="highlight">₹<span id="predicted">0</span></span></p>
+      <p>
+        🎯 Goal (₹): 
+        <input type="number" id="goal" value="30000" onchange="updateGoal()"> 
+        <br>Remaining: <span class="highlight">₹<span id="remaining">10000</span></span>
+      </p>
+      <p>
+        💵 Monthly Budget (₹): 
+        <input type="number" id="budget" value="15000" onchange="checkBudget()"> 
+        <br><span id="budgetStatus" class="highlight">✅ Within Budget</span>
+      </p>
+      <h4>📌 Category-wise Spending</h4>
+      <canvas id="expenseChart" width="400" height="250"></canvas>
+    </div>
+  </main>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+let expenses = [];
+let totalSpent = 0;
+let categoryTotals = {Food:0, Transport:0, Shopping:0, Bills:0, Other:0};
+
+// Chart setup
+let ctx = document.getElementById("expenseChart").getContext("2d");
+let expenseChart = new Chart(ctx, {
+  type: "pie",
+  data: {
+    labels: ["Food", "Transport", "Shopping", "Bills", "Other"],
+    datasets: [{
+      data: [0, 0, 0, 0, 0],
+      backgroundColor: ["#FF7043", "#42A5F5", "#AB47BC", "#66BB6A", "#FFA726"]
+    }]
+  }
+});
+
+function categorize(desc) {
+  desc = desc.toLowerCase();
+  if (desc.includes("food") || desc.includes("restaurant")) return "Food";
+  if (desc.includes("bus") || desc.includes("train") || desc.includes("uber")) return "Transport";
+  if (desc.includes("shop") || desc.includes("mall")) return "Shopping";
+  if (desc.includes("rent") || desc.includes("bill") || desc.includes("wifi")) return "Bills";
+  return "Other";
+}
+
+function addExpense() {
+  let amount = parseFloat(document.getElementById("amount").value);
+  let desc = document.getElementById("desc").value;
+  if (!amount || amount <= 0) {
+    alert("⚠️ Please enter a valid amount");
+    return;
+  }
+
+  let category = categorize(desc);
+  expenses.push({amount, category});
+  totalSpent += amount;
+  categoryTotals[category] += amount;
+
+  // Update table
+  let table = document.getElementById("expenseTable");
+  let row = table.insertRow();
+  row.insertCell(0).innerText = "₹" + amount;
+  row.insertCell(1).innerText = category;
+
+  document.getElementById("total").innerText = totalSpent;
+
+  // Predictive Spending (avg * 30 days)
+  let avg = totalSpent / expenses.length;
+  document.getElementById("predicted").innerText = Math.round(avg * 30);
+
+  updateGoal();
+  checkBudget();
+  updateChart();
+
+  // Clear input fields
+  document.getElementById("amount").value = "";
+  document.getElementById("desc").value = "";
+}
+
+function updateGoal() {
+  let goal = parseFloat(document.getElementById("goal").value);
+  let remaining = goal - totalSpent;
+  document.getElementById("remaining").innerText = 
+    remaining >= 0 ? remaining : "Exceeded by " + (-remaining);
+}
+
+function checkBudget() {
+  let budget = parseFloat(document.getElementById("budget").value);
+  let status = document.getElementById("budgetStatus");
+  if (totalSpent > budget) {
+    status.innerText = "⚠️ Budget Exceeded!";
+    status.style.color = "red";
+  } else {
+    status.innerText = "✅ Within Budget";
+    status.style.color = "green";
+  }
+}
+
+function updateChart() {
+  expenseChart.data.datasets[0].data = [
+    categoryTotals["Food"],
+    categoryTotals["Transport"],
+    categoryTotals["Shopping"],
+    categoryTotals["Bills"],
+    categoryTotals["Other"]
+  ];
+  expenseChart.update();
+}
+</script>
+</body>
+</html>
